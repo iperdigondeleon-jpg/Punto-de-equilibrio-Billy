@@ -1,0 +1,321 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  PieChart, Pie, Legend
+} from 'recharts';
+import { 
+  TrendingUp, 
+  ShoppingBag, 
+  Target, 
+  Percent, 
+  AlertCircle,
+  CheckCircle2,
+  Calculator,
+  Flame,
+  CreditCard,
+  Settings2,
+  DollarSign,
+  ArrowRight
+} from 'lucide-react';
+
+const App = () => {
+  // --- FIXED CONSTANTS ---
+  const FIXED_COSTS = 422700;
+  const TICKET_PROMEDIO = 850;
+  
+  // --- STATE ---
+  const [ventasTotales, setVentasTotales] = useState(1960784); 
+  const [porcentajeCMV, setPorcentajeCMV] = useState(40); // 40% production cost
+  const [pyaShare, setPyaShare] = useState(80); 
+  const [comisionTarjetaDirecta, setComisionTarjetaDirecta] = useState(4); // POS impact
+
+  // --- CALCULATIONS ---
+  const stats = useMemo(() => {
+    const unidadesVendidas = ventasTotales / TICKET_PROMEDIO;
+    
+    // Variable production costs
+    const costoVariableUnitario = TICKET_PROMEDIO * (porcentajeCMV / 100);
+    const gastoProduccionTotal = ventasTotales * (porcentajeCMV / 100);
+
+    const directShare = (100 - pyaShare) / 100;
+    const pyaShareDecimal = pyaShare / 100;
+
+    // PedidosYa Impact (35%)
+    const impactoPyaMonetario = TICKET_PROMEDIO * 0.35;
+    const margenPya = TICKET_PROMEDIO - costoVariableUnitario - impactoPyaMonetario;
+    
+    // Direct Sale Impact (POS/Card commission)
+    const impactoTarjetaDirecta = TICKET_PROMEDIO * (comisionTarjetaDirecta / 100);
+    const margenDirecto = TICKET_PROMEDIO - costoVariableUnitario - impactoTarjetaDirecta;
+    
+    // Weighted Margin
+    const margenPonderado = (pyaShareDecimal * margenPya) + (directShare * margenDirecto);
+    
+    // Breakeven
+    const breakevenUnits = FIXED_COSTS / margenPonderado;
+    const breakevenRevenue = breakevenUnits * TICKET_PROMEDIO;
+
+    // Results
+    const margenBrutoActual = unidadesVendidas * margenPonderado;
+    const resultadoNeto = margenBrutoActual - FIXED_COSTS;
+    
+    const totalComisionPya = (ventasTotales * pyaShareDecimal) * 0.35;
+    const totalComisionTarjetas = (ventasTotales * directShare) * (comisionTarjetaDirecta / 100);
+
+    return {
+      costoVariableUnitario,
+      gastoProduccionTotal,
+      margenDirecto,
+      margenPya,
+      margenPonderado,
+      breakevenUnits,
+      breakevenRevenue,
+      resultadoNeto,
+      unidadesVendidas,
+      totalComisionPya,
+      totalComisionTarjetas,
+      rentabilidad: (resultadoNeto / ventasTotales) * 100
+    };
+  }, [ventasTotales, porcentajeCMV, pyaShare, comisionTarjetaDirecta]);
+
+  // Chart Data
+  const pieData = [
+    { name: 'Materia Prima', value: stats.gastoProduccionTotal, color: '#f97316' },
+    { name: 'Comisión PedidosYa', value: stats.totalComisionPya, color: '#dc2626' },
+    { name: 'Comisión Tarjetas', value: stats.totalComisionTarjetas, color: '#2563eb' },
+    { name: 'Gastos Fijos', value: FIXED_COSTS, color: '#475569' },
+    { name: 'Utilidad Neta', value: Math.max(0, stats.resultadoNeto), color: '#10b981' }
+  ].filter(d => d.value > 0);
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+      <div className="max-w-5xl mx-auto">
+        
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-black text-slate-800 flex items-center gap-2 tracking-tight">
+              <ShoppingBag className="text-red-600" />
+              BILLY BURGERS <span className="text-slate-400 font-light">| SIMULADOR</span>
+            </h1>
+            <p className="text-slate-500 font-medium italic">Dashboard Financiero de Operación Mensual</p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+            <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest text-right">Costos Fijos Operativos</p>
+            <p className="text-xl font-mono font-bold text-slate-700">${FIXED_COSTS.toLocaleString()}</p>
+          </div>
+        </div>
+
+        {/* Sales Input & Controls */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div className="lg:col-span-2 bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+            <label className="block text-xs font-bold text-slate-400 mb-2 uppercase tracking-widest flex items-center gap-2">
+              <DollarSign size={14} /> Facturación Bruta (Ingresos Totales)
+            </label>
+            <div className="relative mb-8">
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 text-5xl font-black text-slate-200">$</span>
+              <input 
+                type="number" 
+                value={ventasTotales}
+                onChange={(e) => setVentasTotales(Number(e.target.value))}
+                className="w-full pl-10 text-6xl font-black text-slate-800 bg-transparent border-none outline-none focus:ring-0"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 border-t border-slate-100">
+              <div>
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+                    <Flame size={12} className="text-orange-500"/> CMV: {porcentajeCMV}%
+                  </span>
+                </div>
+                <input 
+                  type="range" min="20" max="60" value={porcentajeCMV}
+                  onChange={(e) => setPorcentajeCMV(Number(e.target.value))}
+                  className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+                    <ShoppingBag size={12} className="text-red-600"/> Mix PedidosYa: {pyaShare}%
+                  </span>
+                </div>
+                <input 
+                  type="range" min="0" max="100" value={pyaShare}
+                  onChange={(e) => setPyaShare(Number(e.target.value))}
+                  className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-red-600"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">
+                    <CreditCard size={12} className="text-blue-600"/> Comis. POS: {comisionTarjetaDirecta}%
+                  </span>
+                </div>
+                <input 
+                  type="range" min="0" max="10" step="0.5" value={comisionTarjetaDirecta}
+                  onChange={(e) => setComisionTarjetaDirecta(Number(e.target.value))}
+                  className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-900 p-8 rounded-3xl text-white shadow-xl flex flex-col justify-center relative overflow-hidden">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+              <Target size={120} />
+            </div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase mb-1 tracking-widest">Punto de Equilibrio</p>
+            <p className="text-3xl font-black font-mono text-yellow-400">${Math.round(stats.breakevenRevenue).toLocaleString()}</p>
+            <p className="text-sm text-slate-400 mt-1 mb-6">Monto necesario para cubrir costos</p>
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
+                  <Calculator size={14} className="text-yellow-400" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Combos Objetivo</p>
+                  <p className="font-bold">{Math.round(stats.breakevenUnits)} unidades</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
+                  <TrendingUp size={14} className="text-emerald-400" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Estado Actual</p>
+                  <p className="font-bold">{Math.round(stats.unidadesVendidas)} unidades</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Results Metrics */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className={`p-8 rounded-3xl shadow-lg border-2 flex flex-col justify-center transition-all ${stats.resultadoNeto >= 0 ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-white border-red-100'}`}>
+            <p className={`text-[10px] font-bold uppercase mb-1 ${stats.resultadoNeto >= 0 ? 'text-emerald-100' : 'text-slate-400'}`}>Utilidad Neta (Resultado Final)</p>
+            <p className={`text-5xl font-black font-mono tracking-tighter ${stats.resultadoNeto >= 0 ? 'text-white' : 'text-red-600'}`}>
+              {stats.resultadoNeto >= 0 ? '+' : ''}${Math.round(stats.resultadoNeto).toLocaleString()}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${stats.resultadoNeto >= 0 ? 'bg-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                Rentabilidad: {stats.rentabilidad.toFixed(1)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-3xl border border-slate-200">
+             <h3 className="text-xs font-black text-slate-400 uppercase mb-4 flex items-center gap-2">
+                <Percent size={14} className="text-slate-800"/> Distribución del Ingreso
+             </h3>
+             <div className="h-[180px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      innerRadius={50}
+                      outerRadius={70}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+             </div>
+             <div className="grid grid-cols-2 gap-2 mt-2">
+                {pieData.slice(0, 4).map((item, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-[9px] font-bold text-slate-500 uppercase truncate">{item.name}</span>
+                  </div>
+                ))}
+             </div>
+          </div>
+        </div>
+
+        {/* Detailed Comparison */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+           <div className="bg-white p-8 rounded-3xl border border-slate-200">
+              <h3 className="text-xs font-black text-slate-400 uppercase mb-6 flex items-center gap-2">
+                <Settings2 size={14} className="text-slate-800"/> Desglose de Costos Totales
+              </h3>
+              <div className="space-y-4">
+                 <div className="flex justify-between items-center py-3 border-b border-slate-50">
+                    <span className="text-sm text-slate-600">Insumos y Producción</span>
+                    <span className="text-sm font-bold text-slate-800">${Math.round(stats.gastoProduccionTotal).toLocaleString()}</span>
+                 </div>
+                 <div className="flex justify-between items-center py-3 border-b border-slate-50">
+                    <div>
+                      <span className="text-sm text-slate-600 block">Comisión PedidosYa</span>
+                      <span className="text-[10px] text-slate-400 italic">35% de la facturación en PYA</span>
+                    </div>
+                    <span className="text-sm font-bold text-red-600">${Math.round(stats.totalComisionPya).toLocaleString()}</span>
+                 </div>
+                 <div className="flex justify-between items-center py-3 border-b border-slate-50">
+                    <div>
+                      <span className="text-sm text-slate-600 block">Comisión Tarjetas / POS</span>
+                      <span className="text-[10px] text-slate-400 italic">{comisionTarjetaDirecta}% de la venta directa</span>
+                    </div>
+                    <span className="text-sm font-bold text-blue-600">${Math.round(stats.totalComisionTarjetas).toLocaleString()}</span>
+                 </div>
+                 <div className="flex justify-between items-center py-3 bg-slate-50 px-4 rounded-xl">
+                    <span className="text-sm font-bold text-slate-700 uppercase">Total Egresos</span>
+                    <span className="text-sm font-black text-slate-900">${Math.round(stats.gastoProduccionTotal + stats.totalComisionPya + stats.totalComisionTarjetas + FIXED_COSTS).toLocaleString()}</span>
+                 </div>
+              </div>
+           </div>
+
+           <div className="bg-white p-8 rounded-3xl border border-slate-200">
+              <h3 className="text-xs font-black text-slate-400 uppercase mb-6 tracking-widest">Margen Bruto por Combo ($850)</h3>
+              <div className="space-y-4">
+                 <div className="p-5 bg-red-50 rounded-2xl border border-red-100 flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] font-bold text-red-800 uppercase mb-1">En PedidosYa</p>
+                      <p className="text-sm text-red-600 italic">Tras 35% comisión</p>
+                    </div>
+                    <p className="text-3xl font-mono font-bold text-red-800">${stats.margenPya.toFixed(0)}</p>
+                 </div>
+                 <div className="flex justify-center py-2">
+                    <ArrowRight className="text-slate-300" />
+                 </div>
+                 <div className="p-5 bg-emerald-50 rounded-2xl border border-emerald-100 flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] font-bold text-emerald-800 uppercase mb-1">Venta Directa</p>
+                      <p className="text-sm text-emerald-600 italic">Tras {comisionTarjetaDirecta}% POS</p>
+                    </div>
+                    <p className="text-3xl font-mono font-bold text-emerald-800">${stats.margenDirecto.toFixed(0)}</p>
+                 </div>
+              </div>
+              <div className="mt-6 text-center">
+                <p className="text-[11px] text-slate-400 font-medium">
+                  Ganás un <span className="text-emerald-600 font-bold">{((stats.margenDirecto / stats.margenPya - 1) * 100).toFixed(0)}% más</span> por cada combo vendido fuera de PedidosYa.
+                </p>
+              </div>
+           </div>
+        </div>
+
+        {/* Footer info */}
+        <div className="p-6 bg-slate-100 rounded-3xl flex items-start gap-4 border border-slate-200">
+           <AlertCircle className="text-slate-400 shrink-0 mt-1" size={20} />
+           <div className="space-y-2">
+             <p className="text-xs text-slate-600 font-bold uppercase tracking-wider">Notas de Simulación:</p>
+             <ul className="text-[11px] text-slate-500 space-y-1 list-disc pl-4">
+               <li>El margen de <b>Venta Directa</b> contempla el descuento aplicado por procesadores de pago (ej. MercadoPago, terminales POS).</li>
+               <li><b>PedidosYa</b> genera un impacto masivo del 35% que reduce drásticamente el margen de contribución unitario.</li>
+               <li>Los <b>Gastos Fijos</b> ($422,700) son constantes independientemente del volumen de ventas.</li>
+             </ul>
+           </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default App;
